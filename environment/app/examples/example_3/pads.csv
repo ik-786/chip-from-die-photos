@@ -1,0 +1,15 @@
+pad,kind,x_um,y_um
+GND,supply,139.6,93.9
+VDD,supply,4.2,93.9
+alarm,output,87.1,4.2
+clk,input,139.6,59.2
+key0,input,119.3,149.7
+key1,input,139.6,127.7
+key2,input,4.2,25.4
+key3,input,23.7,149.7
+lamp0,output,4.2,127.7
+lamp1,output,55.8,149.7
+lamp2,output,87.1,149.7
+open,output,119.3,4.2
+rst,input,139.6,25.4
+shut,input,23.7,4.2
