@@ -123,9 +123,30 @@ like, the camera, the accidents, the rules by which hidden wires can be worked o
 
 ## Validation
 
-The reference scores 1, an empty submission 0. 13 wrong programs, each of them the reference with one or two small edits, are in
-[`validation/wrong_solutions.py`](validation/wrong_solutions.py). CI runs all of them, to save time on three of the 15 chips
-only, and every one has to fail.
+The reference scores 1, an empty submission 0. 12 wrong programs, each of them the reference with one or two small edits
+([`validation/wrong_solutions.py`](validation/wrong_solutions.py)), all score 0. CI runs them again, to save time on three of
+the 15 chips only. "Too slow" is more than the 300 seconds that a chip may take: where nothing fits, the search goes on and on.
+With more time, `flakes_are_metal` (on `traffic`) and `pads_apart` (on `morse`) come to an end, with wrong outputs.
+
+| program | what it misses | traffic | morse | elevator |
+|---|---|---|---|---|
+| the reference | | right | right | right |
+| `nearest_step` | Shifts every photograph to the nearest step of the grid. The table is up to a whole step off. | too slow | too slow | too slow |
+| `layers_alone` | Every layer is put together by itself, and nobody looks whether the contacts of two layers meet. | too slow | too slow | too slow |
+| `one_look` | Looks for contacts only in the metal, not at the holes below it. Some of them lie under dust. | too slow | wrong | wrong |
+| `flakes_are_metal` | Takes flakes for a part of the wires that they lie on. | too slow | too slow | too slow |
+| `what_you_see` | A wire that cannot be seen is not there. | wrong | wrong | too slow |
+| `fewest_steps` | The shortest wire is the right one, corners and branches cost nothing. | wrong | right | right |
+| `no_circuit` | Takes the simplest wires and never asks whether the circuit makes sense. | wrong | wrong | too slow |
+| `reading_order` | Completes the hidden places from left to right instead of the clearest first, and never comes back. | wrong | wrong | too slow |
+| `pads_apart` | Forgets that a pad connects all upper metals. | right | too slow | too slow |
+| `equal_strength` | Does not see that some transistors have a wide gate, and are weak. | wrong | right | right |
+| `no_charge` | A net that is connected with nothing is low. | right | wrong | right |
+| `after_the_pulse` | Reads the outputs when the clock is high, one step too late. | wrong | wrong | wrong |
+
+The reference is right on all 18 chips of the task, but it is not perfect. The workflow "More chips" drew 39 other chips by
+makers that it had never seen, and it was right in every cycle on 31 of them: on 19 of 21 with two metals, and on 12 of 18 with
+three. One wrong wire is enough to lose a chip.
 
 ## Layout
 
