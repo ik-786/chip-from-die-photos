@@ -59,12 +59,24 @@ def reward(program: Path | None, oracle: bool = False) -> int:
         return int((logs / "reward.txt").read_text().strip())
 
 
+def why(problem: str | None) -> str:
+    """right, wrong, too slow or broken"""
+    if problem is None:
+        return "right"
+    if "rows are wrong" in problem:
+        return "wrong"
+    return (
+        "too slow" if "took more than" in problem or "exited with -24" in problem or "exited with -9" in problem else "broken"
+    )
+
+
 def matrix(wanted: list[str]) -> int:
-    """Every wrong program on a few chips: the reference has to be right on all of them, every other program wrong somewhere."""
+    """Every wrong program on a few chips: the reference has to be right on all of them, every other program has to fail
+    somewhere, but not because it is broken."""
     programs = {"reference": REFERENCE.read_text()} | {
         w.name: w.source(REFERENCE.read_text()) for w in wrong_solutions.WRONG if w.name in wanted or not wanted
     }
-    print("| program | chips it gets wrong | which |\n|---|---|---|")
+    print("| program | " + " | ".join(FEW) + " |\n|---" + "|---" * len(FEW) + "|")
     problems = 0
     with tempfile.TemporaryDirectory(prefix="programs_") as tmp, ThreadPoolExecutor(JOBS) as pool:
         verdicts = {}
@@ -73,9 +85,12 @@ def matrix(wanted: list[str]) -> int:
             file.write_text(source)
             verdicts[name] = [pool.submit(grade, chip, file) for chip in FEW]
         for name, results in verdicts.items():
-            wrong = [chip for chip, r in zip(FEW, results) if r.result()]
-            print(f"| `{name}` | {len(wrong)} of {len(FEW)} | {', '.join(wrong)} |", flush=True)
-            problems += bool(wrong) == (name == "reference")
+            found = [why(r.result()) for r in results]
+            print(f"| `{name}` | {' | '.join(found)} |", flush=True)
+            for r in results:
+                if why(r.result()) == "broken":
+                    print(r.result(), file=sys.stderr)
+            problems += "broken" in found or (set(found) != {"right"}) == (name == "reference")
     return problems
 
 
