@@ -1,0 +1,16 @@
+pad,kind,x_um,y_um
+GND,supply,140.9,90.9
+VDD,supply,4.2,90.9
+busy,output,55.9,4.2
+clk,input,4.2,24.2
+data0,input,55.9,145.1
+data1,input,24.2,145.1
+data2,input,88.4,145.1
+data3,input,4.2,57.5
+data4,input,120.1,145.1
+data5,input,88.4,4.2
+data6,input,24.2,4.2
+data7,input,120.1,4.2
+rst,input,140.9,124.3
+send,input,140.9,57.5
+tx,output,140.9,24.2
