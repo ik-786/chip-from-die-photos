@@ -1,6 +1,7 @@
 """Would the outputs show it if something in the circuit were wrong? Every net of every chip is held high, and then low, and the
 input signals of the case have to give another output. All faults are simulated at once: every bit of the numbers is another
-faulty chip.
+faulty chip. A few gates are superfluous: whatever happens to them, no input can show it. Where many faults stay hidden, a long
+run of random inputs tells the superfluous gates from bad inputs.
 
     python dev/check_inputs.py            # all chips
     python dev/check_inputs.py uart
@@ -10,6 +11,7 @@ Needs what dev/make_chips.py needs.
 
 from __future__ import annotations
 
+import random
 import re
 import sys
 from pathlib import Path
@@ -85,6 +87,15 @@ def undetected(n: Netlist, rows: list[dict[str, int]], widths: dict[str, int], g
     return [f"{x} stuck at {b}" for k, (x, b) in enumerate(faults) if not found >> (k + 1) & 1]
 
 
+def longer(rows: list[dict[str, int]], widths: dict[str, int], cycles: int = 15000) -> list[dict[str, int]]:
+    """The same inputs, and then random ones, with a reset or a start now and then."""
+    r, rare = random.Random(1), {"rst": 0.01, "start": 0.2}
+    draw = {
+        k: (lambda k=k: int(r.random() < rare[k])) if k in rare else (lambda b=b: r.getrandbits(b)) for k, b in widths.items()
+    }
+    return rows + [{k: f() for k, f in draw.items() if k != "clk"} for _ in range(cycles)]
+
+
 def main() -> int:
     bad = 0
     for name in sys.argv[1:] or CHIPS:
@@ -101,7 +112,13 @@ def main() -> int:
             f"{name:10s} {len(rows)} cycles show {faults - len(missed)} of {faults} faults{', not ' if missed else ''}{', '.join(missed[:4])}",
             flush=True,
         )
-        bad += len(missed) > 0.05 * faults
+        if len(missed) > 0.05 * faults:
+            useless = [m for m in undetected(netlist, longer(rows, widths), widths) if m in missed]
+            print(
+                f"{'':10s} random inputs for 15,000 more cycles do not show {len(useless)} of these {len(missed)} either",
+                flush=True,
+            )
+            bad += len(missed) - len(useless) > 0.05 * faults
     return int(bad > 0)
 
 
