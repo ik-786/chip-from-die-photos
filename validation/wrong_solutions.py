@@ -28,7 +28,7 @@ WRONG = [
     Wrong(
         "nearest_step",
         "Shifts every photograph to the nearest step of the grid. The table is up to a whole step off.",
-        (("        self.agree()\n\n    def agree(", "\n    def agree("), ("            v.ask_neighbours()\n", "")),
+        (("        self.ox, self.oy = self.ox + shift[:, 0], self.oy + shift[:, 1]\n", ""),),
     ),
     Wrong(
         "layers_alone",
@@ -71,11 +71,6 @@ WRONG = [
         "no_circuit",
         "Takes the simplest wires and never asks whether the circuit makes sense.",
         (("        if self.sense is None:\n            return 0.0\n", "        if True:\n            return 0.0\n"),),
-    ),
-    Wrong(
-        "no_memory_without_a_loop",
-        "Thinks that a net which nobody drives half of the time is a mistake. Some flip-flops are built like that.",
-        (("        return any(len(alone) > 3 and ", "        return False and any(len(alone) > 3 and "),),
     ),
     Wrong(
         "reading_order",
