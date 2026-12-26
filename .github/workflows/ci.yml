@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install numpy==2.2.6 pillow==11.3.0 yowasp-yosys klayout
+      - run: pip install numpy==2.2.6 scipy==1.15.3 pillow==11.3.0 opencv-python-headless==4.12.0.88 yowasp-yosys klayout
       - name: KLayout finds the circuit of the Verilog in every drawing, and it gives the stored outputs
         run: python dev/check_layouts.py
       - name: The input signals show nearly every fault
