@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import os
 import random
 import subprocess
 from dataclasses import dataclass
@@ -18,7 +19,9 @@ FINE = 2  # pixels of the master picture per pixel of a photo
 def library() -> ctypes.CDLL:
     so, src = HERE / "photo.so", HERE / "photo.c"
     if not so.exists() or so.stat().st_mtime < src.stat().st_mtime:
-        subprocess.run(["gcc", "-O2", "-ffp-contract=off", "-shared", "-fPIC", str(src), "-o", str(so)], check=True)
+        tmp = so.with_suffix(f".{os.getpid()}.tmp")  # built beside it, so that nobody loads half a file
+        subprocess.run(["gcc", "-O2", "-ffp-contract=off", "-shared", "-fPIC", str(src), "-o", str(tmp)], check=True)
+        os.replace(tmp, so)
     return ctypes.CDLL(str(so))
 
 

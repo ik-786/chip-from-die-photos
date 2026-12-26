@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import random
 import subprocess
 from dataclasses import dataclass, field
@@ -19,7 +20,9 @@ PAD, GAP, RING = 10, 4, 9  # size of a pad, gap between two pads (at least), dis
 def library() -> ctypes.CDLL:
     so, src = HERE / "pr.so", HERE / "pr.c"
     if not so.exists() or so.stat().st_mtime < src.stat().st_mtime:
-        subprocess.run(["gcc", "-O2", "-shared", "-fPIC", "-ffp-contract=off", str(src), "-o", str(so)], check=True)
+        tmp = so.with_suffix(f".{os.getpid()}.tmp")  # built beside it, so that nobody loads half a file
+        subprocess.run(["gcc", "-O2", "-shared", "-fPIC", "-ffp-contract=off", str(src), "-o", str(tmp)], check=True)
+        os.replace(tmp, so)
     lib = ctypes.CDLL(str(so))
     lib.place.restype = ctypes.c_int64
     return lib
