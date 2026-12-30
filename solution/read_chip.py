@@ -1768,6 +1768,13 @@ class Layout:
             beyond = {(q[0] + dx, q[1] + dy) for q in m.wide - rim for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))}
             m.wide = m.wide - rim | (m.wide & rim & beyond) | pad
             m.wires -= {e for q in pad for e, p in edges_at(q) if p in pad}
+        # a pad of a signal is not a supply wire: dust between it and a supply wire is not metal
+        signal = [
+            set(itertools.product(range(x - 1, x + PAD + 1), range(y - 1, y + PAD + 1)))
+            for (x, y), name in zip(self.corners, self.p.pad_at)
+            if self.p.kind.get(name) != "supply"
+        ]
+        apart = lambda a, b: any((a in s) != (b in s) for s in signal)  # noqa: E731
         for m in self.metals:
             hidden = {(x, y) for y, x in np.argwhere(m.covered() | m.blurred()).tolist()} - m.wide
             for _ in range(2):
@@ -1777,7 +1784,8 @@ class Layout:
                         a = next((i for i in range(1, 9) if (x + i * dx, y + i * dy) not in hidden), None)
                         b = next((i for i in range(1, 9) if (x - i * dx, y - i * dy) not in hidden), None)
                         if a and b and (x + a * dx, y + a * dy) in m.wide and (x - b * dx, y - b * dy) in m.wide:
-                            more.add((x, y))
+                            if not apart((x + a * dx, y + a * dy), (x - b * dx, y - b * dy)):
+                                more.add((x, y))
                 for x, y in more:  # what seemed to be a wire may be the rim
                     for e, _ in edges_at((x, y)):
                         if e in m.wires:
@@ -1946,6 +1954,8 @@ class Layout:
             self._agree()
             if not self._link() and not self._both():
                 break
+        if self._ends():
+            self._agree()
         for (k, *_), (extra, accepted) in self.answers.items():
             self.metals[k].wires |= extra
             for q, t, sign in accepted:
@@ -2182,6 +2192,43 @@ class Layout:
                 self.answers[key] = extra, accepted
         return True
 
+    def _ends(self) -> bool:
+        """A doubtful via or contact at the end of a hidden wire: with the via, the wire was not needed, and without the wire,
+        the via was. Each alone cannot change, though both together may give a circuit as good, and pictures that fit better."""
+        pairs = []
+        for q, t in self.given:
+            for key in self.answers:
+                k, region = key[0], key[1]
+                if k in (t - 1, t) and any(q in ends_of(e) for e in region):
+                    pairs.append(((q, t), key))
+        if not pairs:
+            return False
+        nets = self._with()[0]
+        places, changed = self._places(nets), False
+        for some in map(list, pairs):
+            if not all(key in self.given or key in self.answers for key in some):
+                continue
+            apart = self._with(set(some))
+            doubt, key = some
+            ways = {doubt: self._ways(doubt, places, apart)}
+            keep = self.given[doubt]
+            self.given[doubt] = not keep  # the other answer: the ends that the doubtful point closed are open now
+            here = self._places(apart[0])
+            if key in here:
+                ways[key] = self._ways(key, here, apart)
+            self.given[doubt] = keep
+            if key not in ways:
+                continue
+            gain, answers = self._together(some, ways, 0.5, 20)
+            if answers and gain > 0.5:
+                for key, (extra, accepted) in zip(some, answers):
+                    if key in self.doubts:
+                        self.given[key] = bool(accepted)
+                    else:
+                        self.answers[key] = extra, accepted
+                changed = True
+        return changed
+
     def _ways(self, key: tuple, places: dict, apart: list[Nets]) -> tuple:
         """All answers for a place that come into question, with their prices; the answer it has now; and the points around it."""
         if key in self.doubts:
@@ -2297,6 +2344,28 @@ class Silicon:
                 self.pairs.append((a, b))
         self.pairs.sort(key=lambda p: p[0].first)
         self.strips = [s for pair in self.pairs for s in pair]
+        self._under_dust(looks)
+
+    def _under_dust(self, looks: dict) -> None:
+        """Where dust hides the poly over a strip, the diffusion of an n row cannot tell a gate from a gap. But the poly of
+        every gate goes on a little beyond the diffusion, and there it may be seen."""
+        middle, seen = self.p.along(1)
+        blind = self.p.blurred()
+        for s in self.strips:
+            hid = blind[s.first : s.last + 1].sum(axis=0).astype(float)
+            if not hid.any():
+                continue
+            edges = [r for r in (s.first - 1, s.last) if 0 <= r < len(middle)]
+            v = np.where(seen[edges] > 0, middle[edges], -9.0).max(axis=0)  # the brighter side, where it is seen
+            use = (hid > 0) & (v > -9)
+            if not use.any():
+                continue
+            v = np.where(use, v, 0.0)
+            gate = np.minimum(((v - 0.85) / 0.2) ** 2, 16)
+            none = np.minimum((np.maximum(v, 0) / 0.2) ** 2, 16)
+            extra = np.where(use, hid, 0)[None] * np.stack([none, none, gate, none, gate, none])
+            cost = looks[s.kind][:, s.first : s.last + 1].sum(axis=1) + extra
+            s.state = self._along(cost[:, None, :])[1][0]
 
     def _rows(self) -> list[tuple]:
         """(kind, first row, last row)"""
